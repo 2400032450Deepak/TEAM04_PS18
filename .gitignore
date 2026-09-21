@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 HELP.md
 target/
 .mvn/wrapper/maven-wrapper.jar
@@ -31,3 +32,28 @@ build/
 
 ### VS Code ###
 .vscode/
+=======
+# Maven
+target/
+*.class
+
+
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# VS Code
+.vscode/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
+>>>>>>> de98218ed18a8732d51fb22c1366c1d0ca977f0f

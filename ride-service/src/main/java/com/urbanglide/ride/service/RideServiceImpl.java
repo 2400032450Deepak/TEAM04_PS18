@@ -2,6 +2,7 @@ package com.urbanglide.ride.service;
 
 import com.urbanglide.ride.dto.RideRequest;
 import com.urbanglide.ride.dto.RideResponse;
+import com.urbanglide.ride.dto.RideStatusRequest;
 import com.urbanglide.ride.entity.Ride;
 import com.urbanglide.ride.repository.RideRepository;
 import org.springframework.stereotype.Service;
@@ -52,5 +53,33 @@ public class RideServiceImpl implements RideService {
         response.setStatus(ride.getStatus());
 
         return response;
+    }
+    
+    @Override
+    public RideResponse updateRideStatus(Long rideId, RideStatusRequest request) {
+
+        Ride ride = rideRepository.findById(rideId)
+                .orElseThrow(() ->
+                        new RuntimeException("Ride not found with id: " + rideId));
+
+        ride.setStatus(request.getStatus());
+
+        Ride updatedRide = rideRepository.save(ride);
+
+        return mapToResponse(updatedRide);
+    }
+
+    @Override
+    public RideResponse cancelRide(Long rideId) {
+
+        Ride ride = rideRepository.findById(rideId)
+                .orElseThrow(() ->
+                        new RuntimeException("Ride not found with id: " + rideId));
+
+        ride.setStatus("CANCELLED");
+
+        Ride cancelledRide = rideRepository.save(ride);
+
+        return mapToResponse(cancelledRide);
     }
 }

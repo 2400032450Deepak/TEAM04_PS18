@@ -2,6 +2,7 @@ package com.urbanglide.ride.controller;
 
 import com.urbanglide.ride.dto.RideRequest;
 import com.urbanglide.ride.dto.RideResponse;
+import com.urbanglide.ride.dto.RideStatusRequest;
 import com.urbanglide.ride.service.RideService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,5 +33,25 @@ public class RideController {
             @PathVariable Long rideId) {
 
         return ResponseEntity.ok(rideService.getRideById(rideId));
+    }
+    
+    
+    @PutMapping("/{rideId}/status")
+    public ResponseEntity<RideResponse> updateRideStatus(
+            @PathVariable Long rideId,
+            @Valid @RequestBody RideStatusRequest request) {
+
+        return ResponseEntity.ok(
+                rideService.updateRideStatus(rideId, request)
+        );
+    }
+    
+    @PutMapping("/{rideId}/cancel")
+    public ResponseEntity<RideResponse> cancelRide(
+            @PathVariable Long rideId) {
+
+        return ResponseEntity.ok(
+                rideService.cancelRide(rideId)
+        );
     }
 }

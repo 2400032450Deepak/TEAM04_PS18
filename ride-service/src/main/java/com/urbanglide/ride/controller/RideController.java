@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+
 @RestController
 @RequestMapping("/api/rides")
 public class RideController {
@@ -52,6 +54,27 @@ public class RideController {
 
         return ResponseEntity.ok(
                 rideService.cancelRide(rideId)
+        );
+    }
+
+    // Real Ride -> Driver Feign call happens inside rideService.assignDriver()
+    @PutMapping("/{rideId}/assign-driver")
+    public ResponseEntity<RideResponse> assignDriver(
+            @PathVariable Long rideId) {
+
+        return ResponseEntity.ok(
+                rideService.assignDriver(rideId)
+        );
+    }
+
+    // Real Ride -> Payment Feign call happens inside rideService.completeRide()
+    @PutMapping("/{rideId}/complete")
+    public ResponseEntity<RideResponse> completeRide(
+            @PathVariable Long rideId,
+            @RequestParam BigDecimal amount) {
+
+        return ResponseEntity.ok(
+                rideService.completeRide(rideId, amount)
         );
     }
 }

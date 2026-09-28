@@ -8,6 +8,7 @@ public class RideResponse {
     private String pickupLocation;
     private String dropLocation;
     private String status;
+    private String paymentStatus;
 
     public RideResponse() {
     }
@@ -58,5 +59,13 @@ public class RideResponse {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
     }
 }

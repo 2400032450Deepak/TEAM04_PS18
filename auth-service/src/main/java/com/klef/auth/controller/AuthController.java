@@ -48,7 +48,7 @@ public class AuthController {
                     .build();
 
             return jwtEncoder
-                    .encode(JwtEncoderParameters.from(jwsHeader, claims)) // <-- pass jwsHeader now
+                    .encode(JwtEncoderParameters.from(jwsHeader, claims)) 
                     .getTokenValue();
         }
 

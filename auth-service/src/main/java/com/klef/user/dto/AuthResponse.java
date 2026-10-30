@@ -1,12 +1,12 @@
-package com.klef.auth.dto;
+package com.klef.user.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
 @Data
 @AllArgsConstructor
-public class AuthResponse {
-
+public class AuthResponse
+{
     private String token;
     private String email;
     private String role;

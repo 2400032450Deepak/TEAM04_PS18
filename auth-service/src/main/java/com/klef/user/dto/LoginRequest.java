@@ -1,9 +1,10 @@
-package com.klef.auth.dto;
+package com.klef.user.dto;
 
 import lombok.Data;
 
 @Data
-public class LoginRequest {
+public class LoginRequest
+{
     private String email;
     private String password;
 }

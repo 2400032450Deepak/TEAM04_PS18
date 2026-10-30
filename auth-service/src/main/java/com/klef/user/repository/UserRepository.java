@@ -1,8 +1,10 @@
-package com.klef.auth.repository;
+package com.klef.user.repository;
 
 import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
-import com.klef.auth.entity.User;
+
+import com.klef.user.entity.User;
 
 public interface UserRepository extends JpaRepository<User, Long>
 {

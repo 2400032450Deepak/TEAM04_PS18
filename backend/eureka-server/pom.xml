@@ -12,7 +12,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.urbanglide</groupId>
+    <groupId>com.klef.sdp.urbanglide</groupId>
     <artifactId>eureka-server</artifactId>
     <version>0.0.1-SNAPSHOT</version>
 

@@ -1,10 +1,12 @@
 package com.klef.sdp.urbanglide.ride.service;
 
+import com.klef.sdp.urbanglide.ride.dto.DriverResponse;
 import com.klef.sdp.urbanglide.ride.dto.RideRequest;
 import com.klef.sdp.urbanglide.ride.dto.RideResponse;
 import com.klef.sdp.urbanglide.ride.dto.RideStatusRequest;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public interface RideService {
 
@@ -19,4 +21,6 @@ public interface RideService {
     RideResponse assignDriver(Long rideId);
 
     RideResponse completeRide(Long rideId, BigDecimal fareAmount);
+
+    List<DriverResponse> getAvailableDrivers();
 }

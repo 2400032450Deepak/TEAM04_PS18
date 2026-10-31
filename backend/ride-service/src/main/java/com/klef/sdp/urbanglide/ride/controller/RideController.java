@@ -1,5 +1,6 @@
 package com.klef.sdp.urbanglide.ride.controller;
 
+import com.klef.sdp.urbanglide.ride.dto.DriverResponse;
 import com.klef.sdp.urbanglide.ride.dto.RideRequest;
 import com.klef.sdp.urbanglide.ride.dto.RideResponse;
 import com.klef.sdp.urbanglide.ride.dto.RideStatusRequest;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/rides")
@@ -26,7 +28,6 @@ public class RideController {
             @Valid @RequestBody RideRequest request) {
 
         RideResponse response = rideService.createRide(request);
-
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -36,7 +37,6 @@ public class RideController {
 
         return ResponseEntity.ok(rideService.getRideById(rideId));
     }
-
 
     @PutMapping("/{rideId}/status")
     public ResponseEntity<RideResponse> updateRideStatus(
@@ -76,5 +76,11 @@ public class RideController {
         return ResponseEntity.ok(
                 rideService.completeRide(rideId, amount)
         );
+    }
+
+    // Returns all drivers that are available and not currently on a ride
+    @GetMapping("/available-drivers")
+    public ResponseEntity<List<DriverResponse>> getAvailableDrivers() {
+        return ResponseEntity.ok(rideService.getAvailableDrivers());
     }
 }

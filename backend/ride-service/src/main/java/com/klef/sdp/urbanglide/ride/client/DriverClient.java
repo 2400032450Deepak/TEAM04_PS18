@@ -2,6 +2,7 @@ package com.klef.sdp.urbanglide.ride.client;
 
 import com.klef.sdp.urbanglide.ride.dto.AvailabilityRequest;
 import com.klef.sdp.urbanglide.ride.dto.DriverResponse;
+import com.klef.sdp.urbanglide.ride.dto.OnRideRequest;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,4 +22,9 @@ public interface DriverClient {
     DriverResponse updateAvailability(
             @PathVariable("driverId") Long driverId,
             @RequestBody AvailabilityRequest request);
+
+    @PutMapping("/api/drivers/{driverId}/on-ride")
+    DriverResponse updateOnRideStatus(
+            @PathVariable("driverId") Long driverId,
+            @RequestBody OnRideRequest request);
 }

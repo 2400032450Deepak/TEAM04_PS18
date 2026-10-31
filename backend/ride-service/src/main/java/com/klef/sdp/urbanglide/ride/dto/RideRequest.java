@@ -13,6 +13,9 @@ public class RideRequest {
     @NotBlank
     private String dropLocation;
 
+    // Optional — user can pre-select a driver from the available-drivers list
+    private Long driverIdChoice;
+
     public RideRequest() {
     }
 
@@ -38,5 +41,13 @@ public class RideRequest {
 
     public void setDropLocation(String dropLocation) {
         this.dropLocation = dropLocation;
+    }
+
+    public Long getDriverIdChoice() {
+        return driverIdChoice;
+    }
+
+    public void setDriverIdChoice(Long driverIdChoice) {
+        this.driverIdChoice = driverIdChoice;
     }
 }

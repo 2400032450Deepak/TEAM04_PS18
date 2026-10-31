@@ -29,14 +29,34 @@ public class RideServiceImpl implements RideService {
     public RideResponse createRide(RideRequest request) {
 
         Ride ride = new Ride();
-
         ride.setUserId(request.getUserId());
         ride.setPickupLocation(request.getPickupLocation());
         ride.setDropLocation(request.getDropLocation());
         ride.setStatus("REQUESTED");
 
-        Ride savedRide = rideRepository.save(ride);
+        // Driver assignment at booking time
+        Long chosenDriverId = request.getDriverIdChoice();
 
+        if (chosenDriverId != null) {
+            // User pre-selected a specific driver
+            ride.setDriverId(String.valueOf(chosenDriverId));
+            ride.setStatus("ACCEPTED");
+            // Mark that driver as on-ride
+            driverClient.updateOnRideStatus(chosenDriverId, new OnRideRequest(true));
+        } else {
+            // Auto-assign: pick the first available driver not already on a ride
+            List<DriverResponse> availableDrivers = driverClient.getAvailableDrivers();
+            if (!availableDrivers.isEmpty()) {
+                DriverResponse driver = availableDrivers.get(0);
+                ride.setDriverId(String.valueOf(driver.getDriverId()));
+                ride.setStatus("ACCEPTED");
+                // Mark that driver as on-ride
+                driverClient.updateOnRideStatus(driver.getDriverId(), new OnRideRequest(true));
+            }
+            // If no drivers available, ride stays in REQUESTED status with no driver assigned
+        }
+
+        Ride savedRide = rideRepository.save(ride);
         return mapToResponse(savedRide);
     }
 
@@ -60,7 +80,6 @@ public class RideServiceImpl implements RideService {
         ride.setStatus(request.getStatus());
 
         Ride updatedRide = rideRepository.save(ride);
-
         return mapToResponse(updatedRide);
     }
 
@@ -72,13 +91,20 @@ public class RideServiceImpl implements RideService {
                         new RuntimeException("Ride not found with id: " + rideId));
 
         ride.setStatus("CANCELLED");
-
         Ride cancelledRide = rideRepository.save(ride);
+
+        // Free the assigned driver so they can take another ride
+        if (cancelledRide.getDriverId() != null) {
+            driverClient.updateOnRideStatus(
+                    Long.valueOf(cancelledRide.getDriverId()),
+                    new OnRideRequest(false)
+            );
+        }
 
         return mapToResponse(cancelledRide);
     }
 
-    // ---- Real Ride -> Driver Feign call ----
+    // ---- Real Ride -> Driver Feign call (manual assign-driver endpoint) ----
     @Override
     public RideResponse assignDriver(Long rideId) {
 
@@ -86,7 +112,7 @@ public class RideServiceImpl implements RideService {
                 .orElseThrow(() ->
                         new RuntimeException("Ride not found with id: " + rideId));
 
-        // Feign call #1: Ride Service -> Driver Service, resolved via Eureka
+        // Feign call #1: get available drivers from Driver Service via Eureka
         List<DriverResponse> availableDrivers = driverClient.getAvailableDrivers();
 
         if (availableDrivers.isEmpty()) {
@@ -95,17 +121,20 @@ public class RideServiceImpl implements RideService {
 
         DriverResponse chosenDriver = availableDrivers.get(0);
 
-        // Feign call #2: Ride Service -> Driver Service, marks that driver busy
+        // Feign call #2: mark availability false (legacy) + mark on-ride
         driverClient.updateAvailability(
                 chosenDriver.getDriverId(),
                 new AvailabilityRequest(false)
+        );
+        driverClient.updateOnRideStatus(
+                chosenDriver.getDriverId(),
+                new OnRideRequest(true)
         );
 
         ride.setDriverId(String.valueOf(chosenDriver.getDriverId()));
         ride.setStatus("ACCEPTED");
 
         Ride updatedRide = rideRepository.save(ride);
-
         return mapToResponse(updatedRide);
     }
 
@@ -120,6 +149,14 @@ public class RideServiceImpl implements RideService {
         ride.setStatus("COMPLETED");
         Ride completedRide = rideRepository.save(ride);
 
+        // Free the assigned driver now that the ride is done
+        if (completedRide.getDriverId() != null) {
+            driverClient.updateOnRideStatus(
+                    Long.valueOf(completedRide.getDriverId()),
+                    new OnRideRequest(false)
+            );
+        }
+
         // Feign call: Ride Service -> Payment Service, resolved via Eureka
         PaymentResponse payment = paymentClient.processPayment(
                 new PaymentRequest(rideId, fareAmount)
@@ -131,10 +168,14 @@ public class RideServiceImpl implements RideService {
         return response;
     }
 
+    @Override
+    public List<DriverResponse> getAvailableDrivers() {
+        return driverClient.getAvailableDrivers();
+    }
+
     private RideResponse mapToResponse(Ride ride) {
 
         RideResponse response = new RideResponse();
-
         response.setRideId(ride.getRideId());
         response.setUserId(ride.getUserId());
         response.setDriverId(ride.getDriverId());

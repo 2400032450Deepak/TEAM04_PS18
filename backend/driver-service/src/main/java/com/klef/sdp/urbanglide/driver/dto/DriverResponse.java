@@ -7,6 +7,12 @@ public class DriverResponse {
     private String vehicleDetails;
     private boolean availability;
 
+    private Double latitude;
+
+    private Double longitude;
+
+    private boolean onRide;
+
     public DriverResponse() {
     }
 
@@ -40,5 +46,29 @@ public class DriverResponse {
 
     public void setAvailability(boolean availability) {
         this.availability = availability;
+    }
+
+    public Double getLatitude() {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude) {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude() {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude) {
+        this.longitude = longitude;
+    }
+
+    public boolean isOnRide() {
+        return onRide;
+    }
+
+    public void setOnRide(boolean onRide) {
+        this.onRide = onRide;
     }
 }

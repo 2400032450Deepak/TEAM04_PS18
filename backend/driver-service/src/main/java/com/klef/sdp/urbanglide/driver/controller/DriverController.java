@@ -3,6 +3,7 @@ package com.klef.sdp.urbanglide.driver.controller;
 import com.klef.sdp.urbanglide.driver.dto.AvailabilityRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverResponse;
+import com.klef.sdp.urbanglide.driver.dto.OnRideRequest;
 import com.klef.sdp.urbanglide.driver.service.DriverService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -51,5 +52,20 @@ public class DriverController {
         return ResponseEntity.ok(
                 driverService.updateAvailability(driverId, request)
         );
+    }
+
+    @GetMapping("/nearby")
+    public ResponseEntity<List<DriverResponse>> getNearbyDrivers(
+            @RequestParam Double lat,
+            @RequestParam Double lng,
+            @RequestParam(defaultValue = "10.0") Double radius) {
+        return ResponseEntity.ok(driverService.getNearbyAvailableDrivers(lat, lng, radius));
+    }
+
+    @PutMapping("/{driverId}/on-ride")
+    public ResponseEntity<DriverResponse> updateOnRideStatus(
+            @PathVariable Long driverId,
+            @RequestBody OnRideRequest request) {
+        return ResponseEntity.ok(driverService.updateOnRideStatus(driverId, request.isOnRide()));
     }
 }

@@ -17,4 +17,8 @@ public interface DriverService {
     List<DriverResponse> getAvailableDrivers();
 
     DriverResponse updateAvailability(Long driverId, AvailabilityRequest request);
+
+    List<DriverResponse> getNearbyAvailableDrivers(Double lat, Double lng, Double radiusKm);
+
+    DriverResponse updateOnRideStatus(Long driverId, boolean onRide);
 }

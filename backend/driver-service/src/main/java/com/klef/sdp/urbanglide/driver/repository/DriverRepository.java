@@ -8,4 +8,6 @@ import java.util.List;
 public interface DriverRepository extends JpaRepository<Driver, Long> {
 
     List<Driver> findByAvailabilityTrue();
+
+    List<Driver> findByAvailabilityTrueAndOnRideFalse();
 }

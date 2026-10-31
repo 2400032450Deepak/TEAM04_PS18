@@ -47,7 +47,7 @@ public class DriverServiceImpl implements DriverService {
 
     @Override
     public List<DriverResponse> getAvailableDrivers() {
-        return driverRepository.findByAvailabilityTrue()
+        return driverRepository.findByAvailabilityTrueAndOnRideFalse()
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
@@ -72,6 +72,37 @@ public class DriverServiceImpl implements DriverService {
         response.setName(driver.getName());
         response.setVehicleDetails(driver.getVehicleDetails());
         response.setAvailability(driver.isAvailability());
+        response.setLatitude(driver.getLatitude());
+        response.setLongitude(driver.getLongitude());
+        response.setOnRide(driver.isOnRide());
         return response;
+    }
+
+    @Override
+    public List<DriverResponse> getNearbyAvailableDrivers(Double lat, Double lng, Double radiusKm) {
+        List<Driver> drivers = driverRepository.findByAvailabilityTrueAndOnRideFalse();
+        return drivers.stream()
+                .filter(d -> d.getLatitude() != null && d.getLongitude() != null)
+                .filter(d -> haversineDistance(lat, lng, d.getLatitude(), d.getLongitude()) <= radiusKm)
+                .map(this::mapToResponse)
+                .collect(java.util.stream.Collectors.toList());
+    }
+
+    private double haversineDistance(double lat1, double lon1, double lat2, double lon2) {
+        double earthRadius = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    @Override
+    public DriverResponse updateOnRideStatus(Long driverId, boolean onRide) {
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> new RuntimeException("Driver not found with id: " + driverId));
+        driver.setOnRide(onRide);
+        return mapToResponse(driverRepository.save(driver));
     }
 }

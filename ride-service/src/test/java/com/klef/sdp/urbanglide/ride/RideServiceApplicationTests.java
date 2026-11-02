@@ -186,6 +186,54 @@ class RideServiceApplicationTests {
         assertThrows(RuntimeException.class, () -> rideService.assignDriver(1L));
     }
 
+    // ── getAllRides ─────────────────────────────────────────────────────────
+
+    @Test
+    void getAllRides_returnsList() {
+        when(rideRepository.findAll())
+                .thenReturn(List.of(
+                        buildRide(1L, "user1", "10", "ACCEPTED"),
+                        buildRide(2L, "user2", "11", "REQUESTED")));
+
+        List<RideResponse> result = rideService.getAllRides();
+
+        assertEquals(2, result.size());
+    }
+
+    // ── getRidesByUserId ────────────────────────────────────────────────────
+
+    @Test
+    void getRidesByUserId_returnsList() {
+        when(rideRepository.findByUserId("user1"))
+                .thenReturn(List.of(buildRide(1L, "user1", "10", "ACCEPTED")));
+
+        List<RideResponse> result = rideService.getRidesByUserId("user1");
+
+        assertEquals(1, result.size());
+    }
+
+    // ── getRidesByDriverId ──────────────────────────────────────────────────
+
+    @Test
+    void getRidesByDriverId_returnsList() {
+        when(rideRepository.findByDriverId("10"))
+                .thenReturn(List.of(buildRide(1L, "user1", "10", "ACCEPTED")));
+
+        List<RideResponse> result = rideService.getRidesByDriverId("10");
+
+        assertEquals(1, result.size());
+    }
+
+    @Test
+    void getRidesByDriverId_empty_returnsEmptyList() {
+        when(rideRepository.findByDriverId("99"))
+                .thenReturn(Collections.emptyList());
+
+        List<RideResponse> result = rideService.getRidesByDriverId("99");
+
+        assertEquals(0, result.size());
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private Ride buildRide(Long id, String userId, String driverId, String status) {

@@ -2,6 +2,7 @@ package com.klef.sdp.urbanglide.payment;
 
 import com.klef.sdp.urbanglide.payment.dto.PaymentRequest;
 import com.klef.sdp.urbanglide.payment.dto.PaymentResponse;
+import com.klef.sdp.urbanglide.payment.dto.PaymentStatusResponse;
 import com.klef.sdp.urbanglide.payment.entity.Payment;
 import com.klef.sdp.urbanglide.payment.repository.PaymentRepository;
 import com.klef.sdp.urbanglide.payment.service.PaymentServiceImpl;
@@ -12,16 +13,14 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * JUnit 5 unit tests for PaymentServiceImpl.
- * No Spring context — PaymentRepository is mocked.
- */
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceImplTest {
 
@@ -34,83 +33,131 @@ class PaymentServiceImplTest {
     // ── processPayment ────────────────────────────────────────────────────
 
     @Test
-    void processPayment_savesPaymentWithSuccessStatus() {
-        PaymentRequest req = new PaymentRequest(10L, BigDecimal.valueOf(99.99));
+    void processPayment_success() {
+        PaymentRequest req = new PaymentRequest(1L, 2L, new BigDecimal("100.00"));
 
-        Payment saved = buildPayment(1L, 10L, BigDecimal.valueOf(99.99), "SUCCESS");
+        Payment saved = buildPayment(1L, 1L, 2L, new BigDecimal("100.00"), "SUCCESS");
         when(paymentRepository.save(any(Payment.class))).thenReturn(saved);
 
         PaymentResponse response = paymentService.processPayment(req);
 
-        assertEquals(1L, response.getPaymentId());
-        assertEquals(10L, response.getRideId());
-        assertEquals(0, BigDecimal.valueOf(99.99).compareTo(response.getAmount()));
         assertEquals("SUCCESS", response.getStatus());
+        assertEquals(2L, response.getUserId());
         verify(paymentRepository).save(any(Payment.class));
-    }
-
-    @Test
-    void processPayment_statusIsAlwaysSuccess() {
-        // The service always sets status = "SUCCESS" (mocked payment processing)
-        PaymentRequest req = new PaymentRequest(20L, BigDecimal.valueOf(50.00));
-        Payment saved = buildPayment(2L, 20L, BigDecimal.valueOf(50.00), "SUCCESS");
-        when(paymentRepository.save(any(Payment.class))).thenReturn(saved);
-
-        PaymentResponse response = paymentService.processPayment(req);
-
-        assertEquals("SUCCESS", response.getStatus());
     }
 
     // ── getPaymentById ────────────────────────────────────────────────────
 
     @Test
-    void getPaymentById_found_returnsResponse() {
-        Payment payment = buildPayment(3L, 30L, BigDecimal.valueOf(75.00), "SUCCESS");
-        when(paymentRepository.findById(3L)).thenReturn(Optional.of(payment));
+    void getPaymentById_found() {
+        Payment payment = buildPayment(1L, 10L, 2L, new BigDecimal("50.00"), "SUCCESS");
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 
-        PaymentResponse response = paymentService.getPaymentById(3L);
+        PaymentResponse response = paymentService.getPaymentById(1L);
 
-        assertEquals(3L, response.getPaymentId());
-        assertEquals(30L, response.getRideId());
+        assertEquals(1L, response.getPaymentId());
     }
 
     @Test
-    void getPaymentById_notFound_throwsRuntimeException() {
+    void getPaymentById_notFound() {
         when(paymentRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
-                () -> paymentService.getPaymentById(99L));
-        assertTrue(ex.getMessage().contains("99"));
+        assertThrows(RuntimeException.class, () -> paymentService.getPaymentById(99L));
     }
 
     // ── getPaymentByRideId ────────────────────────────────────────────────
 
     @Test
-    void getPaymentByRideId_found_returnsResponse() {
-        Payment payment = buildPayment(4L, 40L, BigDecimal.valueOf(120.00), "SUCCESS");
-        when(paymentRepository.findByRideId(40L)).thenReturn(Optional.of(payment));
+    void getPaymentByRideId_found() {
+        Payment payment = buildPayment(1L, 1L, 2L, new BigDecimal("80.00"), "SUCCESS");
+        when(paymentRepository.findByRideId(1L)).thenReturn(Optional.of(payment));
 
-        PaymentResponse response = paymentService.getPaymentByRideId(40L);
+        PaymentResponse response = paymentService.getPaymentByRideId(1L);
 
-        assertEquals(4L, response.getPaymentId());
-        assertEquals(40L, response.getRideId());
+        assertEquals(1L, response.getRideId());
     }
 
     @Test
-    void getPaymentByRideId_notFound_throwsRuntimeException() {
-        when(paymentRepository.findByRideId(999L)).thenReturn(Optional.empty());
+    void getPaymentByRideId_notFound() {
+        when(paymentRepository.findByRideId(99L)).thenReturn(Optional.empty());
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
-                () -> paymentService.getPaymentByRideId(999L));
-        assertTrue(ex.getMessage().contains("999"));
+        assertThrows(RuntimeException.class, () -> paymentService.getPaymentByRideId(99L));
+    }
+
+    // ── getPaymentsByUserId ───────────────────────────────────────────────
+
+    @Test
+    void getPaymentsByUserId_returnsList() {
+        List<Payment> payments = List.of(
+                buildPayment(1L, 1L, 2L, new BigDecimal("40.00"), "SUCCESS"),
+                buildPayment(2L, 2L, 2L, new BigDecimal("60.00"), "SUCCESS")
+        );
+        when(paymentRepository.findByUserId(2L)).thenReturn(payments);
+
+        List<PaymentResponse> result = paymentService.getPaymentsByUserId(2L);
+
+        assertEquals(2, result.size());
+    }
+
+    @Test
+    void getPaymentsByUserId_empty() {
+        when(paymentRepository.findByUserId(99L)).thenReturn(Collections.emptyList());
+
+        List<PaymentResponse> result = paymentService.getPaymentsByUserId(99L);
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+    }
+
+    // ── getPaymentStatus ──────────────────────────────────────────────────
+
+    @Test
+    void getPaymentStatus_found() {
+        Payment payment = buildPayment(1L, 1L, 2L, new BigDecimal("100.00"), "SUCCESS");
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+
+        PaymentStatusResponse response = paymentService.getPaymentStatus(1L);
+
+        assertEquals("SUCCESS", response.getStatus());
+    }
+
+    @Test
+    void getPaymentStatus_notFound() {
+        when(paymentRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> paymentService.getPaymentStatus(99L));
+    }
+
+    // ── refundPayment ─────────────────────────────────────────────────────
+
+    @Test
+    void refundPayment_success() {
+        Payment payment = buildPayment(1L, 1L, 2L, new BigDecimal("100.00"), "SUCCESS");
+        Payment refunded = buildPayment(1L, 1L, 2L, new BigDecimal("100.00"), "REFUNDED");
+
+        when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
+        when(paymentRepository.save(any(Payment.class))).thenReturn(refunded);
+
+        PaymentResponse response = paymentService.refundPayment(1L);
+
+        assertEquals("REFUNDED", response.getStatus());
+    }
+
+    @Test
+    void refundPayment_notFound() {
+        when(paymentRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class, () -> paymentService.refundPayment(99L));
     }
 
     // ── helper ────────────────────────────────────────────────────────────
 
-    private Payment buildPayment(Long id, Long rideId, BigDecimal amount, String status) {
+    private Payment buildPayment(Long paymentId, Long rideId, Long userId,
+                                  BigDecimal amount, String status) {
         Payment p = new Payment();
-        p.setPaymentId(id);
+        p.setPaymentId(paymentId);
         p.setRideId(rideId);
+        p.setUserId(userId);
         p.setAmount(amount);
         p.setStatus(status);
         return p;

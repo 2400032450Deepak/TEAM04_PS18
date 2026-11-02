@@ -22,6 +22,9 @@ public class Payment {
     @Column(name = "ride_id", nullable = false)
     private Long rideId;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     @Column(name = "amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;
 

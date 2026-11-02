@@ -14,6 +14,8 @@ public class PaymentRequest {
     @NotNull
     private Long rideId;
 
+    private Long userId;
+
     @NotNull
     @DecimalMin(value = "0.01")
     private BigDecimal amount;

@@ -11,6 +11,7 @@ public class PaymentResponse {
 
     private Long paymentId;
     private Long rideId;
+    private Long userId;
     private BigDecimal amount;
     private String status;
 }

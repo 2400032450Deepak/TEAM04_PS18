@@ -3,8 +3,8 @@ package com.klef.user.service;
 import com.klef.user.dto.AuthResponse;
 import com.klef.user.dto.LoginRequest;
 import com.klef.user.dto.RegisterRequest;
+import com.klef.user.dto.UpdateProfileRequest;
 import com.klef.user.dto.UserProfileResponse;
-import com.klef.user.dto.ValidateResponse;
 
 public interface AuthService
 {
@@ -12,9 +12,15 @@ public interface AuthService
 
     AuthResponse login(LoginRequest request);
 
-    // Validate a JWT token and return its claims
-    ValidateResponse validate(String token);
-
     // Return full profile of the currently authenticated user
     UserProfileResponse getProfile(String email);
+
+    // Update mutable fields of the currently authenticated user
+    UserProfileResponse updateProfile(String email, UpdateProfileRequest request);
+
+    // Return full profile for any userId (admin / service-to-service)
+    UserProfileResponse getUserById(Long userId);
+
+    // Soft-delete: set active = false
+    String deactivateUser(Long userId);
 }

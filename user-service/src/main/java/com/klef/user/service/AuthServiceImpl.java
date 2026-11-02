@@ -9,8 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 import com.klef.user.dto.AuthResponse;
 import com.klef.user.dto.LoginRequest;
 import com.klef.user.dto.RegisterRequest;
+import com.klef.user.dto.UpdateProfileRequest;
 import com.klef.user.dto.UserProfileResponse;
-import com.klef.user.dto.ValidateResponse;
 import com.klef.user.entity.User;
 import com.klef.user.repository.UserRepository;
 import com.klef.user.security.JwtUtil;
@@ -49,6 +49,7 @@ public class AuthServiceImpl implements AuthService
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole("USER");
+        user.setActive(true);
         userRepository.save(user);
 
         return "Registration successful";
@@ -83,35 +84,6 @@ public class AuthServiceImpl implements AuthService
     }
 
     // =========================================================
-    // VALIDATE TOKEN
-    // =========================================================
-    @Override
-    public ValidateResponse validate(String token)
-    {
-        try
-        {
-            String email = jwtUtil.extractUsername(token);
-            org.springframework.security.core.userdetails.UserDetails userDetails =
-                    userService.loadUserByUsername(email);
-
-            boolean isValid = jwtUtil.validateToken(token, userDetails);
-            if (isValid)
-            {
-                String role = userDetails.getAuthorities()
-                        .iterator()
-                        .next()
-                        .getAuthority();
-                return new ValidateResponse(true, email, role);
-            }
-            return new ValidateResponse(false, null, null);
-        }
-        catch (Exception e)
-        {
-            return new ValidateResponse(false, null, null);
-        }
-    }
-
-    // =========================================================
     // GET PROFILE
     // =========================================================
     @Override
@@ -128,5 +100,69 @@ public class AuthServiceImpl implements AuthService
                 user.getEmail(),
                 user.getRole()
         );
+    }
+
+    // =========================================================
+    // UPDATE PROFILE
+    // =========================================================
+    @Override
+    public UserProfileResponse updateProfile(String email, UpdateProfileRequest request)
+    {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        if (request.getFullname() != null && !request.getFullname().isBlank())
+        {
+            user.setFullname(request.getFullname());
+        }
+
+        userRepository.save(user);
+
+        return new UserProfileResponse(
+                user.getId(),
+                user.getFullname(),
+                user.getEmail(),
+                user.getRole()
+        );
+    }
+
+    // =========================================================
+    // GET USER BY ID
+    // =========================================================
+    @Override
+    public UserProfileResponse getUserById(Long userId)
+    {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found with id: " + userId
+                ));
+        return new UserProfileResponse(
+                user.getId(),
+                user.getFullname(),
+                user.getEmail(),
+                user.getRole()
+        );
+    }
+
+    // =========================================================
+    // DEACTIVATE USER (soft-delete)
+    // =========================================================
+    @Override
+    public String deactivateUser(Long userId)
+    {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found with id: " + userId
+                ));
+
+        user.setActive(false);
+        userRepository.save(user);
+
+        return "User account deactivated successfully";
     }
 }

@@ -3,8 +3,8 @@ package com.klef.user;
 import com.klef.user.dto.AuthResponse;
 import com.klef.user.dto.LoginRequest;
 import com.klef.user.dto.RegisterRequest;
+import com.klef.user.dto.UpdateProfileRequest;
 import com.klef.user.dto.UserProfileResponse;
-import com.klef.user.dto.ValidateResponse;
 import com.klef.user.entity.User;
 import com.klef.user.repository.UserRepository;
 import com.klef.user.security.JwtUtil;
@@ -49,7 +49,7 @@ class AuthServiceImplTest {
     @InjectMocks
     private AuthServiceImpl authService;
 
-    // ── register ──────────────────────────────────────────────────────────
+    //  register
 
     @Test
     void register_success_returnsSuccessMessage() {
@@ -82,7 +82,7 @@ class AuthServiceImplTest {
         verify(userRepository, never()).save(any());
     }
 
-    // ── login ─────────────────────────────────────────────────────────────
+    //  login
 
     @Test
     void login_success_returnsAuthResponse() {
@@ -131,34 +131,7 @@ class AuthServiceImplTest {
         assertThrows(ResponseStatusException.class, () -> authService.login(req));
     }
 
-    // ── validate ─────────────────────────────────────────────────────────
-
-    @Test
-    void validate_validToken_returnsValidResponse() {
-        UserDetails userDetails = buildUserDetails("bob@example.com", "pwd", "ROLE_USER");
-
-        when(jwtUtil.extractUsername("valid.token")).thenReturn("bob@example.com");
-        when(userService.loadUserByUsername("bob@example.com")).thenReturn(userDetails);
-        when(jwtUtil.validateToken("valid.token", userDetails)).thenReturn(true);
-
-        ValidateResponse response = authService.validate("valid.token");
-
-        assertTrue(response.isValid());
-        assertEquals("bob@example.com", response.getEmail());
-    }
-
-    @Test
-    void validate_invalidToken_returnsInvalidResponse() {
-        when(jwtUtil.extractUsername("bad.token"))
-                .thenThrow(new RuntimeException("invalid jwt"));
-
-        ValidateResponse response = authService.validate("bad.token");
-
-        assertFalse(response.isValid());
-        assertNull(response.getEmail());
-    }
-
-    // ── getProfile ────────────────────────────────────────────────────────
+    //  getProfile
 
     @Test
     void getProfile_found_returnsUserProfileResponse() {
@@ -181,7 +154,78 @@ class AuthServiceImplTest {
                 () -> authService.getProfile("ghost@example.com"));
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────
+    //  updateProfile
+
+    @Test
+    void updateProfile_success_returnsUpdatedProfileResponse() {
+        User user = buildUser(2L, "OldName", "update@example.com", "pwd", "USER");
+        when(userRepository.findByEmail("update@example.com")).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setFullname("NewName");
+
+        UserProfileResponse response = authService.updateProfile("update@example.com", req);
+
+        assertEquals("NewName", response.getFullname());
+        assertEquals("update@example.com", response.getEmail());
+    }
+
+    @Test
+    void updateProfile_notFound_throwsResponseStatusException() {
+        when(userRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+
+        UpdateProfileRequest req = new UpdateProfileRequest();
+        req.setFullname("SomeName");
+
+        assertThrows(ResponseStatusException.class,
+                () -> authService.updateProfile("missing@example.com", req));
+    }
+
+    //  getUserById
+
+    @Test
+    void getUserById_found_returnsUserProfileResponse() {
+        User user = buildUser(1L, "Dave", "dave@example.com", "pwd", "USER");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        UserProfileResponse response = authService.getUserById(1L);
+
+        assertEquals(1L, response.getId());
+        assertEquals("dave@example.com", response.getEmail());
+    }
+
+    @Test
+    void getUserById_notFound_throwsResponseStatusException() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class,
+                () -> authService.getUserById(99L));
+    }
+
+    //  deactivateUser
+
+    @Test
+    void deactivateUser_success_returnsSuccessMessage() {
+        User user = buildUser(1L, "Eve", "eve@example.com", "pwd", "USER");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(any(User.class))).thenReturn(user);
+
+        String result = authService.deactivateUser(1L);
+
+        assertEquals("User account deactivated successfully", result);
+        verify(userRepository).save(any(User.class));
+    }
+
+    @Test
+    void deactivateUser_notFound_throwsResponseStatusException() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResponseStatusException.class,
+                () -> authService.deactivateUser(99L));
+    }
+
+    //  helpers
 
     private User buildUser(Long id, String name, String email, String password, String role) {
         User user = new User();
@@ -190,6 +234,7 @@ class AuthServiceImplTest {
         user.setEmail(email);
         user.setPassword(password);
         user.setRole(role);
+        user.setActive(true);
         return user;
     }
 

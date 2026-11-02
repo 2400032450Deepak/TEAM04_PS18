@@ -34,4 +34,8 @@ public class Driver {
 
     @Column
     private boolean onRide = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status")
+    private DriverStatus status = DriverStatus.OFFLINE;
 }

@@ -1,5 +1,6 @@
 package com.klef.sdp.urbanglide.driver.dto;
 
+import com.klef.sdp.urbanglide.driver.entity.DriverStatus;
 import lombok.*;
 
 @Data
@@ -14,4 +15,5 @@ public class DriverResponse {
     private Double latitude;
     private Double longitude;
     private boolean onRide;
+    private DriverStatus status;
 }

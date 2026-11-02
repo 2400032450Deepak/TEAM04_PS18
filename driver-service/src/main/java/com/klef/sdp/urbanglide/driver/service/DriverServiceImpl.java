@@ -1,26 +1,28 @@
 package com.klef.sdp.urbanglide.driver.service;
 
+import com.klef.sdp.urbanglide.driver.client.RideClient;
 import com.klef.sdp.urbanglide.driver.dto.DriverProfileRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverResponse;
 import com.klef.sdp.urbanglide.driver.dto.DriverStatusRequest;
 import com.klef.sdp.urbanglide.driver.dto.LocationRequest;
+import com.klef.sdp.urbanglide.driver.dto.RideResponse;
 import com.klef.sdp.urbanglide.driver.entity.Driver;
 import com.klef.sdp.urbanglide.driver.repository.DriverRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
 public class DriverServiceImpl implements DriverService {
 
     private final DriverRepository driverRepository;
+    private final RideClient rideClient;
 
-    public DriverServiceImpl(DriverRepository driverRepository) {
+    public DriverServiceImpl(DriverRepository driverRepository, RideClient rideClient) {
         this.driverRepository = driverRepository;
+        this.rideClient = rideClient;
     }
 
     @Override
@@ -71,13 +73,12 @@ public class DriverServiceImpl implements DriverService {
     }
 
     @Override
-    public List<Map<String, Object>> getRideHistory(Long driverId) {
+    public List<RideResponse> getRideHistory(Long driverId) {
         // Verify driver exists
         driverRepository.findById(driverId)
                 .orElseThrow(() ->
                         new RuntimeException("Driver not found with id: " + driverId));
-        // TODO: replace this stub with a Feign call to ride-service to fetch actual ride history
-        return Collections.emptyList();
+        return rideClient.getRidesByDriver(driverId);
     }
 
     @Override

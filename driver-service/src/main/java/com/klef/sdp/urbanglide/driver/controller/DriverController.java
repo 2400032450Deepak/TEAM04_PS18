@@ -5,6 +5,7 @@ import com.klef.sdp.urbanglide.driver.dto.DriverRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverResponse;
 import com.klef.sdp.urbanglide.driver.dto.DriverStatusRequest;
 import com.klef.sdp.urbanglide.driver.dto.LocationRequest;
+import com.klef.sdp.urbanglide.driver.dto.RideResponse;
 import com.klef.sdp.urbanglide.driver.service.DriverService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -12,7 +13,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/drivers")
@@ -62,7 +62,7 @@ public class DriverController {
 
     // GET /api/drivers/{driverId}/rides
     @GetMapping("/{driverId}/rides")
-    public ResponseEntity<List<Map<String, Object>>> getRideHistory(
+    public ResponseEntity<List<RideResponse>> getRideHistory(
             @PathVariable Long driverId) {
         return ResponseEntity.ok(driverService.getRideHistory(driverId));
     }

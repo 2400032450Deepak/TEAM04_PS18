@@ -71,6 +71,27 @@ public class RideServiceImpl implements RideService {
     }
 
     @Override
+    public List<RideResponse> getAllRides() {
+        return rideRepository.findAll().stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
+    public List<RideResponse> getRidesByUserId(String userId) {
+        return rideRepository.findByUserId(userId).stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
+    public List<RideResponse> getRidesByDriverId(String driverId) {
+        return rideRepository.findByDriverId(driverId).stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
     public RideResponse updateRideStatus(Long rideId, RideStatusRequest request) {
 
         Ride ride = rideRepository.findById(rideId)
@@ -168,10 +189,6 @@ public class RideServiceImpl implements RideService {
         return response;
     }
 
-    @Override
-    public List<DriverResponse> getAvailableDrivers() {
-        return driverClient.getAvailableDrivers();
-    }
 
     private RideResponse mapToResponse(Ride ride) {
 

@@ -23,7 +23,10 @@ public class JwtFilter extends OncePerRequestFilter {
     private JwtUtil jwtUtil;
 
     private static final String[] PUBLIC_PATHS = {
-        "/api/rides/available-drivers"
+        "/swagger-ui",
+        "/v3/api-docs",
+        "/actuator/health",
+        "/actuator/info"
     };
 
     @Override

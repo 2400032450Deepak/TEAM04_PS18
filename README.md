@@ -1,239 +1,183 @@
-# UrbanGlide Mobility 🚗
+# UrbanGlide — Ride Hailing Backend
 
-**UrbanGlide Mobility** is a real-time ride-hailing backend built with **Spring Boot Microservices**. It lets a passenger request a ride, matches them with an available driver, tracks the ride through its lifecycle, and settles a (mocked) fare payment — all behind a single API Gateway, with services discovering each other through Eureka.
+A ride-hailing backend built with Spring Boot microservices. Covers the full ride lifecycle — user registration, ride booking, driver assignment, and payment — all behind a single API Gateway with JWT auth and Eureka service discovery.
 
-Built as an academic Software Development Project (SDP) to demonstrate microservices architecture, JWT authentication, service discovery, client-side load balancing, and REST API design.
-
----
-
-## Features
-
-- User registration and **JWT-based login** (BCrypt password hashing + signed HS256 JWTs)
-- Ride booking, status tracking, and cancellation
-- Driver registration and availability management
-- Mock payment processing on ride completion
-- Service discovery via **Netflix Eureka**
-- Centralized routing through **Spring Cloud API Gateway**
-- Client-side **load balancing** (`lb://` service URIs)
-- PostgreSQL database hosted on **Railway**
-- **Swagger UI** on every service for interactive API testing
+Built as an academic Software Development Project (SDP) at KL University.
 
 ---
 
 ## Architecture
 
-```text
-                  Client (Postman / Swagger / Browser)
-                                |
-                        API Gateway (8080)
-             Spring Cloud Gateway (WebMVC) + Load Balancer
-                                |
-     +-------------+------------+-------------+-------------+
-     |             |                          |             |
-Auth Service   Ride Service              Driver Service  Payment Service
-   (8081)         (8082)                     (8083)          (8084)
-     \             |                          |             /
-      \____________|__________________________|____________/
-                                |
-                     Eureka Server (8761)
-                  Service Registry & Discovery
-                                |
-                PostgreSQL Database (Railway-hosted)
+```
+Client (Postman / Swagger)
+          |
+   API Gateway :8080
+          |
+  ┌───────┼───────────┐
+  |       |           |
+User   Ride        Driver   Payment
+:8081  :8082        :8083    :8084
+  |       |           |        |
+  └───────┴───────────┴────────┘
+          |
+   Eureka Server :8761
+          |
+   PostgreSQL (local)
+   user-db | ride-db | driver-db | payment-db
 ```
 
-Every service registers itself with Eureka under its `spring.application.name`. The Gateway resolves each route to that logical name (e.g. `lb://RIDE-SERVICE`) instead of a hardcoded host:port, so Spring Cloud LoadBalancer can spread traffic across multiple instances automatically.
+Each service owns its own database. The gateway validates the JWT before routing. Services discover each other through Eureka — no hardcoded URLs.
 
 ---
 
-## Microservices
+## Services
 
-| Service          | Port | Responsibility                                             |
-|-------------------|-----:|--------------------------------------------------------------|
-| Eureka Server     | 8761 | Service registry / discovery                                |
-| API Gateway       | 8080 | Single entry point; routes requests to the right service     |
-| Auth Service      | 8081 | Registration, login, BCrypt hashing, JWT issuance            |
-| Ride Service      | 8082 | Ride booking, status updates, cancellation                   |
-| Driver Service    | 8083 | Driver registration, availability, listing available drivers |
-| Payment Service   | 8084 | Mock fare payment processing                                 |
-
----
-
-## API Gateway Routes
-
-All requests can go through `http://localhost:8080` and get routed by path:
-
-| Path pattern         | Routed to        |
-|-----------------------|-------------------|
-| `/auth/**`            | `lb://AUTH-SERVICE`    |
-| `/api/rides/**`       | `lb://RIDE-SERVICE`    |
-| `/api/drivers/**`     | `lb://DRIVER-SERVICE`  |
-| `/api/payments/**`    | `lb://PAYMENT-SERVICE` |
+| Service         | Port | What it does                                          |
+|-----------------|------|-------------------------------------------------------|
+| eureka-server   | 8761 | Service registry                                      |
+| api-gateway     | 8080 | JWT validation + routing to downstream services       |
+| user-service    | 8081 | Registration, login, profile management               |
+| ride-service    | 8082 | Ride lifecycle, driver assignment, payment triggering |
+| driver-service  | 8083 | Driver profiles, status, location, ride history       |
+| payment-service | 8084 | Payment processing, refunds, status tracking          |
 
 ---
 
 ## API Reference
 
-### Auth Service — `/auth`
-| Method | Endpoint          | Description                                   |
-|--------|-------------------|------------------------------------------------|
-| POST   | `/auth/register`  | Register a user (fullname, email, password, role) |
-| POST   | `/auth/login`     | Verify credentials, return a signed JWT (HS256) on success |
+### User Service `/user`
+| Method | Endpoint          | Auth | Description              |
+|--------|-------------------|------|--------------------------|
+| POST   | /user/register    | No   | Create account           |
+| POST   | /user/login       | No   | Login, get JWT token     |
+| GET    | /user/profile     | Yes  | Get own profile          |
+| PUT    | /user/profile     | Yes  | Update own profile       |
+| GET    | /user/{userId}    | Yes  | Get user by ID           |
+| DELETE | /user/{userId}    | Yes  | Deactivate account       |
 
-### Ride Service — `/api/rides`
-| Method | Endpoint                     | Description                          |
-|--------|-------------------------------|----------------------------------------|
-| POST   | `/api/rides`                  | Create a ride request (`status = REQUESTED`) |
-| GET    | `/api/rides/{rideId}`         | Get ride details by ID                 |
-| PUT    | `/api/rides/{rideId}/status`  | Update ride status (e.g. `ACCEPTED`, `ONGOING`, `COMPLETED`) |
-| PUT    | `/api/rides/{rideId}/cancel`  | Cancel a ride (`status = CANCELLED`)   |
+### Ride Service `/api/rides`
+| Method | Endpoint                         | Auth | Description              |
+|--------|----------------------------------|------|--------------------------|
+| POST   | /api/rides                       | Yes  | Book a ride              |
+| GET    | /api/rides                       | Yes  | List all rides           |
+| GET    | /api/rides/{rideId}              | Yes  | Get ride by ID           |
+| GET    | /api/rides/user/{userId}         | Yes  | Rides by user            |
+| GET    | /api/rides/driver/{driverId}     | Yes  | Rides by driver          |
+| PUT    | /api/rides/{rideId}/assign-driver| Yes  | Assign a driver          |
+| PUT    | /api/rides/{rideId}/status       | Yes  | Update ride status       |
+| PUT    | /api/rides/{rideId}/complete     | Yes  | Complete ride + payment  |
+| PUT    | /api/rides/{rideId}/cancel       | Yes  | Cancel ride              |
 
-### Driver Service — `/api/drivers`
-| Method | Endpoint                            | Description                     |
-|--------|---------------------------------------|------------------------------------|
-| POST   | `/api/drivers`                        | Register a new driver             |
-| GET    | `/api/drivers`                        | List all drivers                  |
-| GET    | `/api/drivers/available`              | List drivers currently available  |
-| GET    | `/api/drivers/{driverId}`             | Get a driver by ID                |
-| PUT    | `/api/drivers/{driverId}/availability`| Update a driver's availability    |
+### Driver Service `/api/drivers`
+| Method | Endpoint                          | Auth | Description              |
+|--------|-----------------------------------|------|--------------------------|
+| POST   | /api/drivers                      | Yes  | Register driver          |
+| GET    | /api/drivers                      | Yes  | List all drivers         |
+| GET    | /api/drivers/available            | No   | Available drivers        |
+| GET    | /api/drivers/nearby               | No   | Drivers near location    |
+| GET    | /api/drivers/{driverId}           | Yes  | Get driver by ID         |
+| GET    | /api/drivers/{driverId}/rides     | Yes  | Driver ride history      |
+| PATCH  | /api/drivers/{driverId}/status    | Yes  | Update status (AVAILABLE/BUSY/OFFLINE) |
+| PUT    | /api/drivers/{driverId}/location  | Yes  | Update GPS location      |
+| PUT    | /api/drivers/{driverId}/profile   | Yes  | Update profile           |
 
-### Payment Service — `/api/payments`
-| Method | Endpoint                        | Description                        |
-|--------|-----------------------------------|---------------------------------------|
-| POST   | `/api/payments`                   | Process a (mock) payment for a ride  |
-| GET    | `/api/payments/{paymentId}`       | Get a payment by ID                  |
-| GET    | `/api/payments/ride/{rideId}`     | Get the payment for a given ride     |
-
----
-
-## Database Design
-
-PostgreSQL (hosted on Railway), with `spring.jpa.hibernate.ddl-auto=update` auto-creating/updating tables from the JPA entities. Each service owns its own tables (database-per-service pattern).
-
-**users** (Auth Service): `id`, `fullname`, `email` (unique), `password` (BCrypt hash), `role`
-
-**rides** (Ride Service): `ride_id`, `user_id`, `driver_id`, `pickup_location`, `drop_location`, `status`
-
-**drivers** (Driver Service): `driver_id`, `name`, `vehicle_details`, `availability`
-
-**payments** (Payment Service): `payment_id`, `ride_id`, `amount`, `status`
-
----
-
-## Authentication (JWT)
-
-- Passwords are hashed with `BCryptPasswordEncoder` before being stored — never stored in plain text.
-- On successful login, Auth Service builds a `JwtClaimsSet` (`subject` = email, `role` claim, `issuedAt`, `expiresAt` = +1 hour) and signs it with **HS256** using a `JwtEncoder` backed by a symmetric secret key (`jwt.secret` in `application.properties`), via Spring Security's OAuth2 JOSE support (`spring-security-oauth2-jose`).
-- A `JwtDecoder` bean (also HS256, same secret) is configured and ready to validate tokens.
-- **Not yet wired up:** there is currently no filter that reads the `Authorization: Bearer <token>` header on incoming requests and enforces it — `SecurityConfig` currently `permitAll()`s every request. This is a natural next step (`.oauth2ResourceServer(oauth2 -> oauth2.jwt(...))` using the existing `JwtDecoder` bean) to actually protect endpoints.
+### Payment Service `/api/payments`
+| Method | Endpoint                          | Auth | Description              |
+|--------|-----------------------------------|------|--------------------------|
+| POST   | /api/payments                     | Yes  | Process payment          |
+| GET    | /api/payments/{paymentId}         | Yes  | Get payment by ID        |
+| GET    | /api/payments/ride/{rideId}       | Yes  | Payment for a ride       |
+| GET    | /api/payments/user/{userId}       | Yes  | Payments by user         |
+| GET    | /api/payments/{paymentId}/status  | Yes  | Payment status           |
+| POST   | /api/payments/{paymentId}/refund  | Yes  | Initiate refund          |
 
 ---
 
-## Inter-Service Communication
+## Tech Stack
 
-`spring-cloud-starter-openfeign` is on the classpath and `@EnableFeignClients` is enabled in Ride Service, so the project is set up for Ride Service to call Driver Service and Payment Service directly via Eureka-resolved, load-balanced HTTP calls. No `@FeignClient` interfaces have been written yet, so today the ride → driver → payment sequence (assigning a driver, triggering payment) is driven by the caller (e.g. via Postman/Swagger) rather than automatically chained inside Ride Service.
-
----
-
-## Technology Stack
-
-- **Language / Framework:** Java, Spring Boot
-- **Microservices:** Spring Cloud
-- **Service Discovery:** Netflix Eureka
-- **API Gateway:** Spring Cloud Gateway (WebMVC)
-- **Load Balancing:** Spring Cloud LoadBalancer
-- **Inter-service calls:** OpenFeign (scaffolded)
-- **Security:** Spring Security, BCrypt, Spring Security OAuth2 JOSE (JWT signing/verification)
-- **Persistence:** Spring Data JPA + Hibernate
-- **Database:** PostgreSQL (Railway)
-- **API Docs:** springdoc-openapi (Swagger UI)
-- **Validation:** Jakarta Bean Validation
-- **Build:** Maven
-- **Testing:** JUnit & Mockito
+- Java 21, Spring Boot 4.0
+- Spring Cloud (Eureka, Gateway, OpenFeign, LoadBalancer)
+- Spring Security + JWT (HS256)
+- Spring Data JPA + Hibernate
+- PostgreSQL 17
+- Springdoc OpenAPI (Swagger UI)
+- JUnit 5 + Mockito (49 unit tests across all services)
+- Maven
 
 ---
 
-## How to Run
+## Running Locally
 
-Make sure Java, Maven, and network access to the Railway PostgreSQL instance are available. Set the `DB_PASSWORD` environment variable before starting Auth, Ride, Driver, and Payment services.
+### Prerequisites
+- Java 21
+- PostgreSQL 17 running locally
+- Databases created: `user-db`, `ride-db`, `driver-db`, `payment-db`
 
-Start the services **in this order**:
+### Start order (each in its own terminal)
 
-```text
-1. Eureka Server      (8761)
-2. Auth Service        (8081)
-3. Driver Service      (8083)
-4. Ride Service        (8082)
-5. Payment Service     (8084)
-6. API Gateway         (8080)
+```powershell
+# 1. Eureka first
+cd eureka-server; .\mvnw.cmd spring-boot:run
+
+# 2. Business services (any order)
+cd user-service;    .\mvnw.cmd spring-boot:run
+cd driver-service;  .\mvnw.cmd spring-boot:run
+cd ride-service;    .\mvnw.cmd spring-boot:run
+cd payment-service; .\mvnw.cmd spring-boot:run
+
+# 3. Gateway last
+cd api-gateway; .\mvnw.cmd spring-boot:run
 ```
 
-Then access the application through the Gateway:
+### Verify
+- Eureka dashboard: http://localhost:8761
+- All requests through gateway: http://localhost:8080
+- Swagger UI per service (for direct testing):
+  - http://localhost:8081/swagger-ui/index.html
+  - http://localhost:8082/swagger-ui/index.html
+  - http://localhost:8083/swagger-ui/index.html
+  - http://localhost:8084/swagger-ui/index.html
 
-```text
-http://localhost:8080
+### Running tests
+
+```powershell
+# From any service directory
+.\mvnw.cmd test
 ```
 
-Eureka Dashboard:
-
-```text
-http://localhost:8761
-```
-
-Swagger UI (per service, for direct testing):
-
-```text
-http://localhost:8081/swagger-ui/index.html   # Auth
-http://localhost:8082/swagger-ui/index.html   # Ride
-http://localhost:8083/swagger-ui/index.html   # Driver
-http://localhost:8084/swagger-ui/index.html   # Payment
-```
+49 unit tests total across all services — JUnit 5 + Mockito, no Spring context loaded.
 
 ---
 
-## Project Flow
+## Ride Flow
 
-```text
-Register / Login (JWT issued)
-        ↓
-Create Ride  (status = REQUESTED)
-        ↓
-Find an Available Driver
-        ↓
-Assign Driver  (ride status = ACCEPTED, driver availability = false)
-        ↓
-Ride Ongoing  (status = ONGOING)
-        ↓
-Ride Completed  (status = COMPLETED)
-        ↓
-Process Payment  (mock, status = SUCCESS)
+```
+POST /user/register  →  POST /user/login  (get JWT)
+         ↓
+POST /api/rides  (status: REQUESTED)
+         ↓
+PUT /api/rides/{id}/assign-driver  (status: ACCEPTED)
+         ↓
+PUT /api/rides/{id}/status  (status: ONGOING)
+         ↓
+PUT /api/rides/{id}/complete  →  POST /api/payments  (status: COMPLETED)
 ```
 
 ---
 
-## Known Limitations / Next Steps
+## Database Schema
 
-- JWTs are issued and signable/verifiable, but **not yet enforced** on protected endpoints (no resource-server filter wired into `SecurityConfig` yet).
-- Ride → Driver → Payment orchestration is **not automatic** — no `@FeignClient` interfaces exist yet, even though the dependency and annotation are in place.
-- Driver matching is a simple "any driver with `availability = true`" lookup — no location/distance-based matching.
-- No automated integration tests beyond the default Spring Boot context-load smoke tests.
-- Not containerized yet (no Dockerfile / docker-compose).
+`spring.jpa.hibernate.ddl-auto=validate` — schema must match entities exactly.
 
----
-
-## Future Enhancements
-
-- Enforce JWT validation on protected routes (resource server filter)
-- Wire up Feign clients for automatic Ride → Driver → Payment orchestration
-- Real-time driver location tracking
-- Push notifications
-- Ride ratings and reviews
-- Redis caching
-- Kafka/RabbitMQ for asynchronous inter-service events
-- Real payment gateway integration (Razorpay/Stripe/PayPal)
-- Docker / docker-compose for one-command deployment
+| DB           | Tables   | Key fields                                                      |
+|--------------|----------|-----------------------------------------------------------------|
+| user-db      | users    | id, fullname, email, password (BCrypt), role, active            |
+| ride-db      | rides    | id, user_id, driver_id, pickup, dropoff, status, fare           |
+| driver-db    | drivers  | id, name, vehicle_details, status, latitude, longitude, on_ride |
+| payment-db   | payments | id, ride_id, user_id, amount, status                            |
 
 ---
 
 ## Project Status
 
-🚧 **Under active development** — built as an academic project to demonstrate Spring Boot microservices, REST APIs, JWT authentication, service discovery, API gateway routing, and inter-service communication.
+Under active development as an academic SDP project.

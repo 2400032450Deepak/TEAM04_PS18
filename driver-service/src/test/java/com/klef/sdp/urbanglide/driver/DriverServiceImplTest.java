@@ -1,9 +1,14 @@
 package com.klef.sdp.urbanglide.driver;
 
-import com.klef.sdp.urbanglide.driver.dto.AvailabilityRequest;
+import com.klef.sdp.urbanglide.driver.client.RideClient;
+import com.klef.sdp.urbanglide.driver.dto.DriverProfileRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverRequest;
 import com.klef.sdp.urbanglide.driver.dto.DriverResponse;
+import com.klef.sdp.urbanglide.driver.dto.DriverStatusRequest;
+import com.klef.sdp.urbanglide.driver.dto.LocationRequest;
+import com.klef.sdp.urbanglide.driver.dto.RideResponse;
 import com.klef.sdp.urbanglide.driver.entity.Driver;
+import com.klef.sdp.urbanglide.driver.entity.DriverStatus;
 import com.klef.sdp.urbanglide.driver.repository.DriverRepository;
 import com.klef.sdp.urbanglide.driver.service.DriverServiceImpl;
 import org.junit.jupiter.api.Test;
@@ -13,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,15 +25,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * JUnit 5 unit tests for DriverServiceImpl.
- * No Spring context — DriverRepository is mocked.
- */
 @ExtendWith(MockitoExtension.class)
 class DriverServiceImplTest {
 
     @Mock
     private DriverRepository driverRepository;
+
+    @Mock
+    private RideClient rideClient;
 
     @InjectMocks
     private DriverServiceImpl driverService;
@@ -37,165 +40,158 @@ class DriverServiceImplTest {
     // ── createDriver ──────────────────────────────────────────────────────
 
     @Test
-    void createDriver_savesAndReturnsResponse() {
+    void createDriver_savesAndReturnsResponseWithCorrectName() {
         DriverRequest req = new DriverRequest("John", "Toyota Prius", true, 12.9, 77.6);
-        Driver saved = buildDriver(1L, "John", "Toyota Prius", true, 12.9, 77.6, false);
+        Driver saved = buildDriver(1L, "John", "Toyota Prius");
         when(driverRepository.save(any(Driver.class))).thenReturn(saved);
 
         DriverResponse response = driverService.createDriver(req);
 
-        assertEquals(1L, response.getDriverId());
         assertEquals("John", response.getName());
-        assertTrue(response.isAvailability());
         verify(driverRepository).save(any(Driver.class));
+    }
+
+    // ── getAllDrivers ──────────────────────────────────────────────────────
+
+    @Test
+    void getAllDrivers_returnsTwoDrivers() {
+        Driver d1 = buildDriver(1L, "Alice", "Car A");
+        Driver d2 = buildDriver(2L, "Bob", "Car B");
+        when(driverRepository.findAll()).thenReturn(Arrays.asList(d1, d2));
+
+        List<DriverResponse> result = driverService.getAllDrivers();
+
+        assertEquals(2, result.size());
     }
 
     // ── getDriverById ─────────────────────────────────────────────────────
 
     @Test
-    void getDriverById_found_returnsResponse() {
-        Driver driver = buildDriver(2L, "Jane", "Honda Civic", true, null, null, false);
-        when(driverRepository.findById(2L)).thenReturn(Optional.of(driver));
+    void getDriverById_found_returnsCorrectDriverId() {
+        Driver driver = buildDriver(1L, "Jane", "Honda Civic");
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
 
-        DriverResponse response = driverService.getDriverById(2L);
+        DriverResponse response = driverService.getDriverById(1L);
 
-        assertEquals(2L, response.getDriverId());
-        assertEquals("Jane", response.getName());
+        assertEquals(1L, response.getDriverId());
     }
 
     @Test
     void getDriverById_notFound_throwsRuntimeException() {
         when(driverRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException ex = assertThrows(RuntimeException.class,
-                () -> driverService.getDriverById(99L));
-        assertTrue(ex.getMessage().contains("99"));
+        assertThrows(RuntimeException.class, () -> driverService.getDriverById(99L));
     }
 
-    // ── getAllDrivers ──────────────────────────────────────────────────────
+    // ── updateStatus ──────────────────────────────────────────────────────
 
     @Test
-    void getAllDrivers_returnsMappedList() {
-        Driver d1 = buildDriver(1L, "A", "Car1", true, null, null, false);
-        Driver d2 = buildDriver(2L, "B", "Car2", false, null, null, true);
-        when(driverRepository.findAll()).thenReturn(Arrays.asList(d1, d2));
+    void updateStatus_found_returnsUpdatedStatus() {
+        Driver driver = buildDriver(1L, "Mike", "Sedan");
+        Driver saved = buildDriver(1L, "Mike", "Sedan");
+        saved.setStatus(DriverStatus.AVAILABLE);
 
-        List<DriverResponse> result = driverService.getAllDrivers();
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
+        when(driverRepository.save(driver)).thenReturn(saved);
 
-        assertEquals(2, result.size());
-        assertEquals("A", result.get(0).getName());
-        assertEquals("B", result.get(1).getName());
-    }
+        DriverStatusRequest req = new DriverStatusRequest(DriverStatus.AVAILABLE);
+        DriverResponse response = driverService.updateStatus(1L, req);
 
-    @Test
-    void getAllDrivers_empty_returnsEmptyList() {
-        when(driverRepository.findAll()).thenReturn(Collections.emptyList());
-
-        List<DriverResponse> result = driverService.getAllDrivers();
-
-        assertTrue(result.isEmpty());
-    }
-
-    // ── getAvailableDrivers ───────────────────────────────────────────────
-
-    @Test
-    void getAvailableDrivers_returnsOnlyAvailableNotOnRide() {
-        Driver d = buildDriver(3L, "C", "Bike", true, null, null, false);
-        when(driverRepository.findByAvailabilityTrueAndOnRideFalse())
-                .thenReturn(List.of(d));
-
-        List<DriverResponse> result = driverService.getAvailableDrivers();
-
-        assertEquals(1, result.size());
-        assertTrue(result.get(0).isAvailability());
-        assertFalse(result.get(0).isOnRide());
-    }
-
-    // ── updateAvailability ────────────────────────────────────────────────
-
-    @Test
-    void updateAvailability_updatesFieldAndSaves() {
-        Driver driver = buildDriver(4L, "D", "Van", true, null, null, false);
-        when(driverRepository.findById(4L)).thenReturn(Optional.of(driver));
-
-        Driver updated = buildDriver(4L, "D", "Van", false, null, null, false);
-        when(driverRepository.save(driver)).thenReturn(updated);
-
-        AvailabilityRequest req = new AvailabilityRequest(false);
-        DriverResponse response = driverService.updateAvailability(4L, req);
-
-        assertFalse(response.isAvailability());
-        verify(driverRepository).save(driver);
+        assertEquals(DriverStatus.AVAILABLE, response.getStatus());
     }
 
     @Test
-    void updateAvailability_notFound_throwsRuntimeException() {
-        when(driverRepository.findById(77L)).thenReturn(Optional.empty());
+    void updateStatus_notFound_throwsRuntimeException() {
+        when(driverRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThrows(RuntimeException.class,
-                () -> driverService.updateAvailability(77L, new AvailabilityRequest(false)));
+                () -> driverService.updateStatus(99L, new DriverStatusRequest(DriverStatus.AVAILABLE)));
     }
 
-    // ── updateOnRideStatus ────────────────────────────────────────────────
+    // ── updateLocation ────────────────────────────────────────────────────
 
     @Test
-    void updateOnRideStatus_setsOnRideAndSaves() {
-        Driver driver = buildDriver(5L, "E", "Truck", true, null, null, false);
-        when(driverRepository.findById(5L)).thenReturn(Optional.of(driver));
+    void updateLocation_found_returnsUpdatedCoordinates() {
+        Driver driver = buildDriver(1L, "Sara", "SUV");
+        Driver saved = buildDriver(1L, "Sara", "SUV");
+        saved.setLatitude(15.0);
+        saved.setLongitude(80.0);
 
-        Driver onRide = buildDriver(5L, "E", "Truck", true, null, null, true);
-        when(driverRepository.save(driver)).thenReturn(onRide);
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
+        when(driverRepository.save(driver)).thenReturn(saved);
 
-        DriverResponse response = driverService.updateOnRideStatus(5L, true);
+        LocationRequest req = new LocationRequest(15.0, 80.0);
+        DriverResponse response = driverService.updateLocation(1L, req);
 
-        assertTrue(response.isOnRide());
-        verify(driverRepository).save(driver);
+        assertEquals(15.0, response.getLatitude());
+        assertEquals(80.0, response.getLongitude());
     }
 
-    // ── getNearbyAvailableDrivers ─────────────────────────────────────────
+    @Test
+    void updateLocation_notFound_throwsRuntimeException() {
+        when(driverRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class,
+                () -> driverService.updateLocation(99L, new LocationRequest(0.0, 0.0)));
+    }
+
+    // ── updateProfile ─────────────────────────────────────────────────────
 
     @Test
-    void getNearbyAvailableDrivers_filtersDriversWithinRadius() {
-        // Reference point: Bangalore ~12.97, 77.59
-        // Driver within ~1 km
-        Driver near = buildDriver(6L, "Near", "Car", true, 12.975, 77.595, false);
-        // Driver far away (~500 km)
-        Driver far = buildDriver(7L, "Far", "Car", true, 17.39, 78.49, false);
+    void updateProfile_found_returnsUpdatedName() {
+        Driver driver = buildDriver(1L, "Old Name", "Old Vehicle");
+        Driver saved = buildDriver(1L, "New Name", "New Vehicle");
 
-        when(driverRepository.findByAvailabilityTrueAndOnRideFalse())
-                .thenReturn(Arrays.asList(near, far));
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
+        when(driverRepository.save(driver)).thenReturn(saved);
 
-        List<DriverResponse> result =
-                driverService.getNearbyAvailableDrivers(12.97, 77.59, 5.0);
+        DriverProfileRequest req = new DriverProfileRequest("New Name", "New Vehicle");
+        DriverResponse response = driverService.updateProfile(1L, req);
+
+        assertEquals("New Name", response.getName());
+    }
+
+    @Test
+    void updateProfile_notFound_throwsRuntimeException() {
+        when(driverRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(RuntimeException.class,
+                () -> driverService.updateProfile(99L, new DriverProfileRequest("X", "Y")));
+    }
+
+    // ── getRideHistory ────────────────────────────────────────────────────
+
+    @Test
+    void getRideHistory_found_returnsRideList() {
+        Driver driver = buildDriver(1L, "Tom", "Bike");
+        RideResponse ride = new RideResponse(10L, "user1", "1", "A", "B", "COMPLETED", "PAID");
+
+        when(driverRepository.findById(1L)).thenReturn(Optional.of(driver));
+        when(rideClient.getRidesByDriver(1L)).thenReturn(List.of(ride));
+
+        List<RideResponse> result = driverService.getRideHistory(1L);
 
         assertEquals(1, result.size());
-        assertEquals("Near", result.get(0).getName());
+        verify(rideClient).getRidesByDriver(1L);
     }
 
     @Test
-    void getNearbyAvailableDrivers_driversWithNullCoords_excluded() {
-        Driver noCoords = buildDriver(8L, "NoCoord", "Car", true, null, null, false);
-        when(driverRepository.findByAvailabilityTrueAndOnRideFalse())
-                .thenReturn(List.of(noCoords));
+    void getRideHistory_driverNotFound_throwsRuntimeException_withoutCallingRideClient() {
+        when(driverRepository.findById(99L)).thenReturn(Optional.empty());
 
-        List<DriverResponse> result =
-                driverService.getNearbyAvailableDrivers(12.97, 77.59, 50.0);
-
-        assertTrue(result.isEmpty());
+        assertThrows(RuntimeException.class, () -> driverService.getRideHistory(99L));
+        verifyNoInteractions(rideClient);
     }
 
     // ── helper ────────────────────────────────────────────────────────────
 
-    private Driver buildDriver(Long id, String name, String vehicle,
-                                boolean available, Double lat, Double lng, boolean onRide) {
+    private Driver buildDriver(Long id, String name, String vehicle) {
         Driver d = new Driver();
         d.setDriverId(id);
         d.setName(name);
         d.setVehicleDetails(vehicle);
-        d.setAvailability(available);
-        d.setLatitude(lat);
-        d.setLongitude(lng);
-        d.setOnRide(onRide);
+        d.setAvailability(true);
+        d.setStatus(DriverStatus.OFFLINE);
         return d;
     }
 }

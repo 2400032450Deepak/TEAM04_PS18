@@ -177,7 +177,3 @@ PUT /api/rides/{id}/complete  →  POST /api/payments  (status: COMPLETED)
 | payment-db   | payments | id, ride_id, user_id, amount, status                            |
 
 ---
-
-## Project Status
-
-Under active development as an academic SDP project.

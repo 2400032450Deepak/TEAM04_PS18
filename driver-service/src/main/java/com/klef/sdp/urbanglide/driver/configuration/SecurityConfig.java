@@ -30,6 +30,13 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Swagger UI + OpenAPI docs are viewable without a token
+                .requestMatchers(
+                    "/swagger-ui/**", "/swagger-ui.html",
+                    "/v3/api-docs/**", "/v3/api-docs",
+                    "/actuator/health", "/actuator/info",
+                    "/error"
+                ).permitAll()
                 .requestMatchers("/api/drivers/available", "/api/drivers/nearby").permitAll()
                 .anyRequest().authenticated()
             )

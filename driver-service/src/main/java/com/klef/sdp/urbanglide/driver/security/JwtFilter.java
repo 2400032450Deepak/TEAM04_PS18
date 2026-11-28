@@ -22,7 +22,12 @@ public class JwtFilter extends OncePerRequestFilter {
     @Autowired
     private JwtUtil jwtUtil;
 
+    // Paths that never need a token (Swagger UI must load before you can paste a token)
     private static final String[] PUBLIC_PATHS = {
+        "/swagger-ui",
+        "/v3/api-docs",
+        "/actuator/health",
+        "/actuator/info",
         "/api/drivers/available",
         "/api/drivers/nearby"
     };
@@ -41,7 +46,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            String token = authHeader.substring(7);
+            String token = authHeader.substring(7).trim();
             if (jwtUtil.validateToken(token)) {
                 String username = jwtUtil.extractUsername(token);
                 UsernamePasswordAuthenticationToken auth =

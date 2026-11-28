@@ -1,0 +1,123 @@
+name: urbanglide
+
+x-service-env: &service-env
+  EUREKA_URL: http://eureka-server:8761/eureka
+  DB_USERNAME: ${POSTGRES_USER:-postgres}
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+  JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+  DDL_AUTO: update          # fresh cloud DB has no tables; use "validate" once schema is managed
+
+x-healthcheck: &hc
+  interval: 15s
+  timeout: 5s
+  retries: 10
+  start_period: 60s
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # no "ports:" on purpose - the database is only reachable inside the compose network
+
+  eureka-server:
+    build: ./eureka-server
+    restart: unless-stopped
+    ports:
+      - "8761:8761"          # remove in production (dashboard has no login)
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8761/actuator/health"]
+      <<: *hc
+
+  user-service:
+    build: ./user-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:postgresql://postgres:5432/user-db
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-3600}
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health"]
+      <<: *hc
+
+  driver-service:
+    build: ./driver-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:postgresql://postgres:5432/driver-db
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8083/actuator/health"]
+      <<: *hc
+
+  payment-service:
+    build: ./payment-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:postgresql://postgres:5432/payment-db
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+    ports:
+      - "8084:8084"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8084/actuator/health"]
+      <<: *hc
+
+  ride-service:
+    build: ./ride-service
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      DB_URL: jdbc:postgresql://postgres:5432/ride-db
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+      driver-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8082/actuator/health"]
+      <<: *hc
+
+  api-gateway:
+    build: ./api-gateway
+    restart: unless-stopped
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      user-service: { condition: service_healthy }
+      ride-service: { condition: service_healthy }
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      <<: *hc
+
+volumes:
+  pgdata:

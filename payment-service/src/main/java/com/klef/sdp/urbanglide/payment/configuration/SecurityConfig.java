@@ -25,9 +25,14 @@ public class SecurityConfig
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                // Actuator probes are always public
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                // All payment endpoints require a valid JWT
+                // Swagger UI + OpenAPI docs + actuator probes are viewable without a token
+                .requestMatchers(
+                    "/swagger-ui/**", "/swagger-ui.html",
+                    "/v3/api-docs/**", "/v3/api-docs",
+                    "/actuator/health", "/actuator/info",
+                    "/error"
+                ).permitAll()
+                // Every payment endpoint requires a valid JWT
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);

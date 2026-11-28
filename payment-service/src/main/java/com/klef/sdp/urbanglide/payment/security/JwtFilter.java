@@ -18,8 +18,8 @@ import java.util.Map;
 
 /**
  * JWT filter for payment-service.
- * All endpoints require a valid Bearer token (forwarded by ride-service via
- * the FeignAuthInterceptor, or sent directly by the API Gateway).
+ * Swagger UI / OpenAPI docs / actuator probes are public; every other
+ * endpoint needs a valid Bearer token.
  */
 @Component
 public class JwtFilter extends OncePerRequestFilter
@@ -27,8 +27,9 @@ public class JwtFilter extends OncePerRequestFilter
     @Autowired
     private JwtUtil jwtUtil;
 
-    // Actuator health is always public so Eureka / load-balancer can probe it
     private static final String[] PUBLIC_PATHS = {
+        "/swagger-ui",
+        "/v3/api-docs",
         "/actuator/health",
         "/actuator/info"
     };
@@ -41,7 +42,6 @@ public class JwtFilter extends OncePerRequestFilter
     {
         String path = request.getServletPath();
 
-        // Allow public paths without a token
         for (String publicPath : PUBLIC_PATHS)
         {
             if (path.startsWith(publicPath))
@@ -55,7 +55,7 @@ public class JwtFilter extends OncePerRequestFilter
 
         if (authHeader != null && authHeader.startsWith("Bearer "))
         {
-            String token = authHeader.substring(7);
+            String token = authHeader.substring(7).trim();
 
             if (jwtUtil.validateToken(token))
             {
@@ -70,7 +70,6 @@ public class JwtFilter extends OncePerRequestFilter
             }
         }
 
-        // No token or invalid token → 401
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json");
         Map<String, String> error = new HashMap<>();

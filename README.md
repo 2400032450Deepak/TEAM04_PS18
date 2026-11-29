@@ -177,3 +177,17 @@ PUT /api/rides/{id}/complete  →  POST /api/payments  (status: COMPLETED)
 | payment-db   | payments | id, ride_id, user_id, amount, status                            |
 
 ---
+
+---
+
+## Deployed application on Aws EC2 (cloud deployment)
+
+'url' :  http://18.222.190.39:8080/swagger-ui/index.html?utm_source=chatgpt.com&urls.primaryName=Ride+Service
+
+Note: this deployed url is accessable when i will start the instance.
+![deployment validation](image.png)
+
+
+
+
+---
